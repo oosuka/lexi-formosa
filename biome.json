@@ -46,6 +46,11 @@
       "trailingCommas": "none"
     }
   },
+  "markdown": {
+    "formatter": {
+      "enabled": false
+    }
+  },
   "overrides": [
     {
       "includes": ["**/*.vue"],

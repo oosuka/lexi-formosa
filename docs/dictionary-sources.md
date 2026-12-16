@@ -1,6 +1,6 @@
 # Dictionary Sources
 
-最終確認日: 2026-08-13
+最終確認日 2026-12-16
 
 大量語彙は第三者データをローカルで加工して生成します。生成済みの `data/vocabulary*.json`、`public/wordlists/*.json`、レビュー補助 JSON、外部ソーススナップショットは Git 管理対象にしません。権利上の注意は [NOTICE.md](../NOTICE.md) を確認してください。
 
@@ -13,7 +13,8 @@
 - upstream: [PSeitz/tocfl](https://github.com/PSeitz/tocfl)
 - 用途: 台湾華語寄りの自動生成候補とレベル情報
 - 指定方法: `TOCFL_SOURCE_PATH` または `TOCFL_SOURCE_URL`
-- 注意: upstream は公式 TOCFL サイトからリンクされたファイルに基づくと説明していますが、2026-08-13 時点でリポジトリ直下にライセンスファイルは確認できません。
+- 既定ソースは当時の TOCFL サイトが案内した 2022 年の語彙表に基づきます。現在の TOCFL 公式参考詞表は TBCL の2026年改訂版を案内しています。[TOCFL 公式の参考詞表ページ](https://tocfl.edu.tw/tocfl/index.php/teach/download)
+- 既定ソースのライセンス確認については [NOTICE.md](../NOTICE.md) を参照してください。
 
 ### MJdic / CC-CEDICT
 
@@ -22,12 +23,12 @@
 - upstream: [code4fukui/MJdic](https://github.com/code4fukui/MJdic)
 - 用途: 日本語訳候補、発音候補、ピンイン正規化の補助
 - 指定方法: `MJDIC_SOURCE_PATH` または `MJDIC_SOURCE_URL`
-- 注意: MJdic プロジェクトは MIT ですが、README は辞書データを CC-CEDICT 由来と説明しています。CC-CEDICT の公式 wiki は CC BY-SA 3.0 と明記しています。
+- MJdic の README は辞書データを CC-CEDICT 由来と説明しています。現行 CC-CEDICT 配布版と、MJdic の CSV が由来する版の扱いは [NOTICE.md](../NOTICE.md) を参照してください。
 
 ### TBCL
 
 - 任意入力
-- 公式サイト: [臺灣華語文能力基準 TBCL](https://bcoct.naer.edu.tw/TBCL/)
+- 公式の参照先は [臺灣華語文能力基準 TBCL](https://bcoct.naer.edu.tw/TBCL/) と [2026年改訂版の検索システム](https://bcoct.naer.edu.tw/MTSS/) です。
 - 用途: 自動生成候補と補助レベル判定
 - 指定方法: `TBCL_SOURCE_PATH` または `TBCL_SOURCE_URL`
 - 未指定時: 新たな取得・コピーは行いません。既定の `data/source-snapshots/tbcl_words.json` が存在すれば生成時に読み、存在しなければ TOCFL、MJdic、手入力 seed だけで生成を継続します
@@ -62,6 +63,8 @@ npm run setup:data
 
 取得 URL を上書きする場合は、対応する `TOCFL_SOURCE_URL`、`MJDIC_SOURCE_URL`、`TBCL_SOURCE_URL` を指定します。`*_SOURCE_PATH` があるソースではローカルファイルを優先します。
 
+TOCFL と TBCL の入力は JSON 配列または JSONL です。TOCFL の行には `text` と `tocfl_level`、TBCL の行には `word` または `text` と `level` を使います。公式の検索ページや表計算ファイルを使う場合は、この形式に変換したデータを入力します。MJdic の入力は `cedict_ts.csv` と同じ列順の CSV です。
+
 `npm run generate:data` はネットワークから取得しません。既定では `data/source-snapshots/` の TOCFL と MJdic を必須入力として読み、TBCL のスナップショットが存在すれば併用します。別ファイルを読む場合は `TOCFL_SOURCE_PATH`、`MJDIC_SOURCE_PATH`、`TBCL_SOURCE_PATH` を指定してください。
 
 ## 生成物
@@ -93,6 +96,7 @@ npm run setup:data
 語彙または生成ロジックを変更した場合:
 
 ```bash
+npm run prepare
 npm run setup:data
 npm run check:data
 npm run audit:data

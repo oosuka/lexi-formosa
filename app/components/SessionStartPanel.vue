@@ -38,7 +38,7 @@ const currentLevelStats = computed(() => [
     <div class="session-start-heading">
       <p class="panel-kicker">今日のルート {{ props.routeNumber }}</p>
       <h2 id="session-start-title">{{ routeHeading }}</h2>
-      <p>1ルート10問。完走するたび、次は未出題中心の10語に進みます。</p>
+      <p class="session-start-heading__description">1ルート10問。完走するたび、次は未出題中心の10語に進みます。</p>
     </div>
 
     <ol class="route-track route-track--preview" aria-label="10問のルート">

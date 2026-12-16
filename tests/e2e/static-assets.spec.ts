@@ -8,6 +8,8 @@ const appleTouchIconPaths = [
 ] as const;
 
 test.describe('static assets', () => {
+  test.use({ javaScriptEnabled: false });
+
   test('TOP が Apple touch icon を明示する', async ({ page }) => {
     await page.goto('/');
 

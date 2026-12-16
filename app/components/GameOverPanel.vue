@@ -78,7 +78,7 @@ const lastAnswerWasCorrect = computed(() => props.lastSelectedLabel === props.la
       <div class="game-over-last-answer__grid">
         <div>
           <span>繁体字</span>
-          <strong lang="zh-Hant-TW">{{ props.lastTrad }}</strong>
+          <strong class="game-over-last-answer__word" lang="zh-Hant-TW">{{ props.lastTrad }}</strong>
         </div>
         <div>
           <span>正解</span>

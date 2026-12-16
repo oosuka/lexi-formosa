@@ -611,7 +611,7 @@ useSeoMeta({
         <div class="hero-stats-panel surface-card">
           <div class="panel-heading">
             <p class="panel-kicker">レベル最高記録</p>
-            <p>カードからレベルを選べます</p>
+            <p class="panel-heading__hint">カードからレベルを選べます</p>
           </div>
           <div class="record-grid record-grid--start-screen">
             <button
@@ -632,7 +632,7 @@ useSeoMeta({
           <article v-if="activeHighScoreCard" class="record-card record-card--mobile-summary" aria-live="polite">
             <span class="record-level">{{ LEVEL_COPY[trainer.game.value.level].label }}</span>
             <strong>{{ activeHighScoreCard.score }}点</strong>
-            <span>最高 {{ activeHighScoreCard.streak }}連続</span>
+            <span class="record-card__mobile-streak">最高 {{ activeHighScoreCard.streak }}連続</span>
           </article>
         </div>
       </section>

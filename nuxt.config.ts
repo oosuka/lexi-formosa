@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import packageJson from './package.json' with { type: 'json' };
 
 export default defineNuxtConfig({
@@ -35,6 +37,11 @@ export default defineNuxtConfig({
   },
   typescript: {
     strict: true,
+    tsConfig: {
+      compilerOptions: {
+        rootDir: fileURLToPath(new URL('.', import.meta.url)),
+      },
+    },
   },
   runtimeConfig: {
     public: {

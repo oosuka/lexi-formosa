@@ -36,28 +36,30 @@
 ## Stack
 
 - Nuxt 4 / Nuxt 5 互換モード / Vue 3
-- Node.js 24 LTS / npm / Volta
+- Node.js 24 LTS / npm 11 / Volta
 - TypeScript 7 / Golar / Zod
 - Biome 2
-- Vitest / Playwright
+- Vitest 5 / Playwright
 
-Nuxt 4.5 系の `future.compatibilityVersion: 5` を有効にし、Nuxt 5 の既定値を Nuxt 4 上で先行適用しています。設定は [nuxt.config.ts](nuxt.config.ts) を確認してください。
+Nuxt 4 で `future.compatibilityVersion: 5` を有効にし、Nuxt 5 の既定値を先行適用しています。設定は [nuxt.config.ts](nuxt.config.ts) を確認してください。
 
 ## Setup
 
+Volta を使うと、[package.json](package.json) に固定した Node.js と npm で実行できます。
+
 ```bash
-npm install
+npm ci
 npm run setup:data
 npm run dev
 ```
 
-`npm run setup:data` は TOCFL と MJdic の既定ソースを取得し、ローカルで語彙データを生成して検証します。既定 URL を使う初回実行にはインターネット接続が必要です。TBCL は任意入力で、`TBCL_SOURCE_PATH` または `TBCL_SOURCE_URL` を指定した場合だけ新たに取得・コピーします。既存の `data/source-snapshots/tbcl_words.json` があれば、指定の有無にかかわらず生成時に併用します。各ソースは `*_SOURCE_PATH` でローカルファイルを指定でき、TOCFL と MJdic は `*_SOURCE_URL` で取得先も上書きできます。詳細は [辞書ソースと再生成手順](docs/dictionary-sources.md) を参照してください。
+起動後は、ターミナルに表示されたローカル URL をブラウザで開きます。
 
-`npm install` 後に型検査を実行する場合は、Nuxt が生成する `.nuxt` の設定と [golar.config.ts](golar.config.ts) を使って `npm run typecheck` を実行します。Golar は `package.json` の開発依存に含まれているため、別途 `vue-tsc` を追加する必要はありません。
+`npm run setup:data` は TOCFL と MJdic の既定ソースを取得し、ローカルで語彙データを生成・検証します。既定 URL の利用にはインターネット接続が必要です。取得済みのスナップショットから作り直す場合は `npm run generate:data` を使います。任意の TBCL 入力や取得先の指定方法は [辞書ソースと再生成手順](docs/dictionary-sources.md) を参照してください。
 
-ゲームの進行と学習記録にはブラウザの `localStorage` だけを使います。サーバー DB、アカウント、外部同期サービスは必要ありません。ブラウザのサイトデータを削除すると、最高記録・復習リスト・定着度・当日の結果・完走ルート数も削除されます。
+最高記録、復習リスト、定着度、当日の結果と完走ルート数はブラウザの `localStorage` に保存します。ページを再読み込みすると開始画面へ戻り、保存した記録から次のルートを案内します。ブラウザのサイトデータを削除すると、これらの記録も削除されます。
 
-Playwright を初めて使う環境では、必要に応じて次を実行してください。
+Playwright を初めて使うときや更新したときは、対応する Chromium をインストールしてください。
 
 ```bash
 npx playwright install chromium
@@ -86,7 +88,7 @@ npx playwright install chromium
 
 ## Data
 
-生成済み辞書データは Public リポジトリに同梱しません。語彙は TOCFL と `data/manual-vocabulary.json` を必須の土台としてローカル生成します。MJdic は日本語候補と発音補完に必要ですが単独採用の根拠にはせず、TBCL は指定時だけ補助レベル判定に使います。
+生成済み辞書データは公開リポジトリに同梱しません。語彙は TOCFL と `data/manual-vocabulary.json` を土台としてローカル生成します。MJdic は日本語候補と発音補完に使います。TBCL は任意で候補とレベル判定を補い、指定ファイルまたは既存のスナップショットがある場合に読み込みます。
 
 - 実行時は `public/wordlists/vocabulary-level-*.json` を必要なレベルだけ遅延読み込みします
 - `public/wordlists/metadata.json` は件数表示用の補助データです
@@ -105,7 +107,7 @@ npx playwright install chromium
 
 このリポジトリのコード、設定、ドキュメント、テストは [MIT License](LICENSE) で提供します。npm 依存パッケージはそれぞれのライセンスに従います。
 
-生成済み辞書データ、外部ソーススナップショット、生成済み語彙 JSON は MIT License の対象外です。fork / clone してローカルで遊ぶ用途では `npm run setup:data` で各自の環境に生成してください。生成された `data/vocabulary*.json`、`public/wordlists/*.json`、`data/review-batches/*.json`、`data/source-snapshots/*` を再配布する場合は、TOCFL / TBCL / MJdic / CC-CEDICT など各データソースの利用条件、帰属表示、ShareAlike 条件を確認してください。
+外部ソーススナップショットと、そこから生成した語彙・レビュー用 JSON は MIT License の対象外です。再配布条件は使用した各ソースとその版に応じて確認してください。一次情報は [NOTICE.md](NOTICE.md) にまとめています。
 
 ## Test Policy
 
@@ -127,8 +129,8 @@ UI の主要導線を変更した場合は、上記に加えて次を実行し�
 npm run test:e2e
 ```
 
-`npm run test:e2e` は Playwright の Chromium を使用します。初回だけ `npx playwright install chromium` が必要です。
+`npm run test:e2e` は Playwright の Chromium を使い、本番ビルドを `/lexi-formosa/` 配下で検証します。ゲーム導線はテスト用の語彙を使うため、ローカルの辞書生成前でも実行できます。
 
-`npm run typecheck` は `golar` と `@golar/vue` を使います。設定は [golar.config.ts](golar.config.ts) に置き、`npm install` 後に追加の型チェッカーを手動導入せず実行できます。`vitest.config.ts` では、`@nuxt/test-utils` のテスト用ビルドが出す `NUXT_B7021` を避けるため、テスト時だけ `experimental.viteEnvironmentApi` を無効にしています。アプリ本体と production build は Nuxt 5 互換モードのままです。
+`npm run typecheck` は [golar.config.ts](golar.config.ts) と Nuxt が生成する `.nuxt` の型検査設定を使います。開発依存をインストールすると実行できます。Nuxt のテスト環境に固有の設定は [AGENTS.md](AGENTS.md) を参照してください。
 
 開発時は `npm run dev`、本番相当の確認は `npm run build` 後に `npm run preview` を使います。現在の画面・レスポンシブ・アクセシビリティ確認基準は [design-qa.md](design-qa.md) にまとめています。

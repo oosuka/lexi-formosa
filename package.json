@@ -24,24 +24,37 @@
   },
   "dependencies": {
     "@phosphor-icons/vue": "^2.2.1",
-    "nuxt": "^4.5.2",
-    "vue": "^3.5.41",
-    "zod": "^4.4.3"
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.47",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.8",
-    "@golar/vue": "^0.1.10",
-    "@nuxt/test-utils": "^4.1.0",
-    "@playwright/test": "^1.62.1",
-    "@vitest/coverage-v8": "^4.1.10",
-    "@vue/test-utils": "^2.4.11",
-    "golar": "^0.1.10",
-    "happy-dom": "^20.11.2",
+    "@biomejs/biome": "^2.6.11",
+    "@golar/vue": "^0.1.11",
+    "@nuxt/test-utils": "^4.5.0",
+    "@playwright/test": "^1.66.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vue/test-utils": "^2.6.0",
+    "golar": "^0.1.11",
+    "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.10"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "archiver@8.0.0": {
+      "readdir-glob": "^4.0.0"
+    },
+    "js-beautify@2.0.3": {
+      "editorconfig": "^4.0.3",
+      "glob": "^14.0.9"
+    }
+  },
+  "allowScripts": {
+    "esbuild": false,
+    "fsevents": false
   },
   "volta": {
-    "node": "24.19.0",
-    "npm": "11.19.0"
+    "node": "24.24.0",
+    "npm": "11.21.3"
   }
 }

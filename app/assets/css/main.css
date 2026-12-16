@@ -205,7 +205,7 @@ summary:focus-visible {
   align-items: flex-end;
 }
 
-.panel-heading > p:last-child {
+.panel-heading__hint {
   margin: 0;
   color: var(--ink-muted);
   font-size: 0.72rem;
@@ -227,7 +227,7 @@ summary:focus-visible {
   padding: 14px;
 }
 
-.record-card--mobile-summary > span:last-child {
+.record-card__mobile-streak {
   grid-column: 1 / -1;
   color: var(--ink-soft);
   font-size: 0.8rem;
@@ -344,7 +344,7 @@ summary:focus-visible {
   line-height: 1.35;
 }
 
-.session-start-heading > p:last-child {
+.session-start-heading__description {
   margin: 8px 0 0;
   color: var(--ink-soft);
   font-size: 0.85rem;
@@ -487,13 +487,6 @@ summary:focus-visible {
   background: var(--accent);
   color: #fff;
   box-shadow: 0 5px 12px rgba(8, 120, 100, 0.18);
-}
-
-.primary-button:disabled,
-.ghost-button:disabled,
-.audio-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.52;
 }
 
 .ghost-button {
@@ -806,6 +799,13 @@ summary:focus-visible {
   color: #fff;
 }
 
+.primary-button:disabled,
+.ghost-button:disabled,
+.audio-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
 .choice-grid {
   display: grid;
   gap: 8px;
@@ -1086,7 +1086,7 @@ summary:focus-visible {
   font-size: 1rem;
 }
 
-.game-over-last-answer__grid > div:first-child strong {
+.game-over-last-answer__grid .game-over-last-answer__word {
   color: var(--accent-strong);
   font-family: var(--font-display);
   font-size: 1.55rem;
@@ -1128,12 +1128,6 @@ summary:focus-visible {
   text-align: center;
 }
 
-.game-over-stat > span:first-child {
-  color: var(--ink-muted);
-  font-size: 0.68rem;
-  font-weight: 800;
-}
-
 .game-over-stat strong {
   font-size: 1.1rem;
   font-variant-numeric: tabular-nums;
@@ -1159,6 +1153,12 @@ summary:focus-visible {
   margin: 0;
   color: var(--ink-soft);
   font-size: 0.74rem;
+}
+
+.game-over-stat > span:first-child {
+  color: var(--ink-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
 }
 
 .game-over-level-best {
@@ -1417,13 +1417,13 @@ summary:focus-visible {
     align-content: start;
   }
 
-  .response-panel--answer .answer-support-actions {
-    grid-template-columns: 1fr;
-  }
-
   .answer-support-actions,
   .game-over-actions {
     grid-template-columns: minmax(0, 1fr) minmax(170px, 0.45fr);
+  }
+
+  .response-panel--answer .answer-support-actions {
+    grid-template-columns: 1fr;
   }
 }
 
