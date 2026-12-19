@@ -1,37 +1,23 @@
 import { computed, ref } from 'vue';
 
 import { getLocalDateKey } from '~/utils/trainer';
+import type {
+  DailyRouteResult,
+  LearningProgress,
+  RouteMedal,
+  WordLearningRecord,
+} from '~~/shared/types/learning';
 import { LEVELS, type Level } from '~~/shared/types/vocabulary';
 
 export const LEARNING_PROGRESS_STORAGE_KEY = 'lexi-formosa-learning-progress-v1';
 export const MAX_WORD_MASTERY = 3;
 
-export type RouteMedal = 'none' | 'bronze' | 'silver' | 'gold';
-
-export type WordLearningRecord = {
-  level: Level;
-  mastery: number;
-  correct: number;
-  incorrect: number;
-  lastSeenOn: string;
-};
-
-export type DailyRouteResult = {
-  score: number;
-  correctAnswers: number;
-  bestStreak: number;
-  completed: boolean;
-  completedRoutes: number;
-  medal: RouteMedal;
-};
-
-export type LearningProgress = {
-  words: Record<string, WordLearningRecord>;
-  daily: {
-    dateKey: string;
-    results: Partial<Record<Level, DailyRouteResult>>;
-  };
-};
+export type {
+  DailyRouteResult,
+  LearningProgress,
+  RouteMedal,
+  WordLearningRecord,
+} from '~~/shared/types/learning';
 
 const createEmptyLearningProgress = (dateKey: string): LearningProgress => ({
   words: {},
@@ -92,7 +78,10 @@ const parseDailyResult = (value: unknown): DailyRouteResult | null => {
   };
 };
 
-const readStoredProgress = (dateKey: string): LearningProgress => {
+export const readStoredProgress = (
+  dateKey: string,
+  preserveStoredDate = false
+): LearningProgress => {
   if (typeof window === 'undefined') {
     return createEmptyLearningProgress(dateKey);
   }
@@ -119,8 +108,14 @@ const readStoredProgress = (dateKey: string): LearningProgress => {
 
     const results: Partial<Record<Level, DailyRouteResult>> = {};
     const storedDateKey = parsed.daily?.dateKey;
+    const resultDateKey =
+      preserveStoredDate &&
+      typeof storedDateKey === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(storedDateKey)
+        ? storedDateKey
+        : dateKey;
 
-    if (storedDateKey === dateKey && parsed.daily?.results) {
+    if (storedDateKey === resultDateKey && parsed.daily?.results) {
       for (const level of LEVELS) {
         const result = parseDailyResult(parsed.daily.results[level]);
 
@@ -133,7 +128,7 @@ const readStoredProgress = (dateKey: string): LearningProgress => {
     return {
       words,
       daily: {
-        dateKey,
+        dateKey: resultDateKey,
         results,
       },
     };
@@ -170,13 +165,26 @@ export const getRouteMedal = (correctAnswers: number): RouteMedal => {
   return 'none';
 };
 
-export const useLearningProgress = () => {
+export const useLearningProgress = (persistLocally = true) => {
   const dateKey = ref(getLocalDateKey());
   const progress = ref<LearningProgress>(createEmptyLearningProgress(dateKey.value));
 
   const loadLearningProgress = (nextDateKey = getLocalDateKey()) => {
+    if (persistLocally) {
+      progress.value = readStoredProgress(nextDateKey);
+    } else if (dateKey.value !== nextDateKey) {
+      progress.value = {
+        ...progress.value,
+        daily: { dateKey: nextDateKey, results: {} },
+      };
+    }
     dateKey.value = nextDateKey;
-    progress.value = readStoredProgress(nextDateKey);
+  };
+
+  const restoreLearningProgress = (snapshot: LearningProgress) => {
+    if (snapshot.daily.dateKey !== dateKey.value) return;
+    progress.value = snapshot;
+    if (persistLocally) persistProgress(snapshot);
   };
 
   const recordAnswer = (questionId: string, level: Level, correct: boolean) => {
@@ -204,7 +212,7 @@ export const useLearningProgress = () => {
         [questionId]: next,
       },
     };
-    persistProgress(progress.value);
+    if (persistLocally) persistProgress(progress.value);
   };
 
   const recordRouteResult = (
@@ -232,13 +240,13 @@ export const useLearningProgress = () => {
         },
       },
     };
-    persistProgress(progress.value);
+    if (persistLocally) persistProgress(progress.value);
   };
 
   const getReviewQuestionIds = (level: Level): string[] =>
     Object.entries(progress.value.words)
       .filter(([, record]) => record.level === level && record.incorrect > 0 && record.mastery < 2)
-      .sort(([, left], [, right]) => {
+      .sort(([leftId, left], [rightId, right]) => {
         if (left.mastery !== right.mastery) {
           return left.mastery - right.mastery;
         }
@@ -247,7 +255,10 @@ export const useLearningProgress = () => {
           return right.incorrect - left.incorrect;
         }
 
-        return left.lastSeenOn.localeCompare(right.lastSeenOn);
+        return (
+          left.lastSeenOn.localeCompare(right.lastSeenOn) ||
+          (leftId < rightId ? -1 : leftId > rightId ? 1 : 0)
+        );
       })
       .map(([id]) => id);
 
@@ -282,6 +293,7 @@ export const useLearningProgress = () => {
     todayResults,
     completedRouteCounts,
     loadLearningProgress,
+    restoreLearningProgress,
     recordAnswer,
     recordRouteResult,
     getReviewQuestionIds,

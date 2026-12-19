@@ -2,6 +2,7 @@
 const props = defineProps<{
   summaryItems: string[];
   canStartSession: boolean;
+  sitesBuild: boolean;
   loadError: string | null;
   selectedLevelLabel: string;
   selectedLevelCountLabel: string;
@@ -75,7 +76,7 @@ const currentLevelStats = computed(() => [
       >
         {{ startButtonLabel }}
       </button>
-      <p>データはこの端末だけに保存されます</p>
+      <p>{{ props.sitesBuild ? '同じChatGPTアカウントで学習記録を引き継げます' : 'データはこの端末だけに保存されます' }}</p>
     </div>
 
     <ul class="session-start-list" aria-label="ゲームルール">

@@ -96,12 +96,17 @@ const setupDataHint =
   '語彙データを読み込めませんでした。初回セットアップとして `npm run setup:data` を実行してください。';
 
 const fetchWordlist = async (filename: string): Promise<unknown> => {
+  const sitesBuild = tryUseNuxtApp()?.$config.public.sitesBuild;
+
   try {
     return await $fetch(getWordlistPath(filename));
   } catch (error) {
-    throw new Error(setupDataHint, {
-      cause: error,
-    });
+    throw new Error(
+      sitesBuild ? '語彙データを読み込めませんでした。再読み込みしてください。' : setupDataHint,
+      {
+        cause: error,
+      }
+    );
   }
 };
 

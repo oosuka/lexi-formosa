@@ -45,6 +45,22 @@ describe('useLearningProgress', () => {
     expect(nextDay.getReviewQuestionIds(1)).toEqual(['word-1']);
   });
 
+  it('Sites 版は日付変更時にメモリ上の単語記録を保ち、旧保存キーへ書き込まない', () => {
+    const learning = useLearningProgress(false);
+    learning.loadLearningProgress('2026-07-13');
+    learning.recordAnswer('word-1', 1, false);
+    learning.recordRouteResult(1, {
+      score: 120,
+      correctAnswers: 8,
+      bestStreak: 5,
+      completed: true,
+    });
+    learning.loadLearningProgress('2026-07-14');
+    expect(learning.getReviewQuestionIds(1)).toEqual(['word-1']);
+    expect(learning.todayResults.value).toEqual({});
+    expect(window.localStorage.getItem(LEARNING_PROGRESS_STORAGE_KEY)).toBeNull();
+  });
+
   it('同じ日の結果は良い記録だけを残し、正解数から切符を決める', () => {
     const learning = useLearningProgress();
     learning.loadLearningProgress('2026-07-13');

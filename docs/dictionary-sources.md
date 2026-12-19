@@ -46,6 +46,12 @@
 
 ## 取得と再生成
 
+### Sites 向け
+
+`npm run build:sites` は、ローカル実行用の `public/wordlists/vocabulary-level-{1,2,3}.json` と補助データの `metadata.json` があればそれを `dist/client/wordlists/` に収めます。レベル別データを検証し、各レベルに1ルートを完走できる10語以上があることを確認します。Sites では閲覧を所有者のみに制限します。
+
+### ローカル向け
+
 初回セットアップでは、TOCFL と MJdic を既定 URL から取得し、`data/source-snapshots/` へ保存してから生成と検証を行います。TBCL は指定した場合だけ新たに取得またはコピーし、既存の既定スナップショットがあれば生成時に併用します。
 
 ```bash

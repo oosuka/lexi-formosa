@@ -1,11 +1,9 @@
 import { ref } from 'vue';
 
+import type { LevelHighScore } from '~~/shared/types/learning';
 import { LEVELS, type Level } from '~~/shared/types/vocabulary';
 
-export type LevelHighScore = {
-  score: number;
-  streak: number;
-};
+export type { LevelHighScore } from '~~/shared/types/learning';
 
 export const HIGH_SCORE_STORAGE_KEY = 'lexi-formosa-high-scores-v2';
 
@@ -36,7 +34,7 @@ const parseLevelHighScore = (value: unknown): LevelHighScore => {
   return { score: 0, streak: 0 };
 };
 
-const readStoredHighScores = (): Record<Level, LevelHighScore> => {
+export const readStoredHighScores = (): Record<Level, LevelHighScore> => {
   if (typeof window === 'undefined') {
     return createEmptyHighScores();
   }
@@ -73,11 +71,16 @@ const persistHighScores = (highScores: Record<Level, LevelHighScore>) => {
   }
 };
 
-export const useHighScores = () => {
+export const useHighScores = (persistLocally = true) => {
   const highScores = ref<Record<Level, LevelHighScore>>(createEmptyHighScores());
 
   const loadHighScores = () => {
-    highScores.value = readStoredHighScores();
+    if (persistLocally) highScores.value = readStoredHighScores();
+  };
+
+  const restoreHighScores = (records: Record<Level, LevelHighScore>) => {
+    highScores.value = records;
+    if (persistLocally) persistHighScores(records);
   };
 
   const updateLevelRecord = (level: Level, score: number, streak: number) => {
@@ -96,13 +99,14 @@ export const useHighScores = () => {
         streak: nextStreak,
       },
     };
-    persistHighScores(highScores.value);
+    if (persistLocally) persistHighScores(highScores.value);
     return true;
   };
 
   return {
     highScores,
     loadHighScores,
+    restoreHighScores,
     updateLevelRecord,
   };
 };

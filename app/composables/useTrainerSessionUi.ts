@@ -202,7 +202,7 @@ export const useTrainerSessionUi = ({
         ? '自己ベストも更新しました。'
         : gameOverAchievements.value.some((achievement) => achievement.tone === 'tie')
           ? '自己ベストにも並びました。'
-          : '間違えた単語は端末内の復習リストに残ります。';
+          : '間違えた単語は復習リストに残ります。';
 
       return `${routeLength.value}問のルートを完走しました。次は別の10語に進みます。${recordNote}`;
     }

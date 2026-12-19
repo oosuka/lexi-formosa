@@ -2,12 +2,18 @@
 import { PhStar } from '@phosphor-icons/vue';
 
 import { useFeedbackAudio } from '~/composables/useFeedbackAudio';
-import { type LevelHighScore, useHighScores } from '~/composables/useHighScores';
+import {
+  type LevelHighScore,
+  readStoredHighScores,
+  useHighScores,
+} from '~/composables/useHighScores';
 import {
   getRouteMedal,
   type RouteMedal,
+  readStoredProgress,
   useLearningProgress,
 } from '~/composables/useLearningProgress';
+import { useLearningSync } from '~/composables/useLearningSync';
 import { useTraditionalTrainer } from '~/composables/useTraditionalTrainer';
 import { useTrainerAudio } from '~/composables/useTrainerAudio';
 import { useTrainerSessionUi } from '~/composables/useTrainerSessionUi';
@@ -29,13 +35,49 @@ type QuestionStageExpose = {
 };
 
 const trainer = useTraditionalTrainer();
-const learningProgress = useLearningProgress();
-const appVersion = useRuntimeConfig().public.appVersion;
+const { appVersion, sitesBuild } = useRuntimeConfig().public;
+const learningProgress = useLearningProgress(!sitesBuild);
+const reloadPage = () => window.location.reload();
 const sessionStartPending = ref(true);
 const initializedRouteDateKey = ref<string | null>(null);
 const fatalError = ref<string | null>(null);
 const uiError = ref<string | null>(null);
-const { highScores, loadHighScores, updateLevelRecord } = useHighScores();
+const { highScores, loadHighScores, restoreHighScores, updateLevelRecord } = useHighScores(
+  !sitesBuild
+);
+const routeSyncPending = ref(false);
+const learningSync = useLearningSync(
+  sitesBuild,
+  () => ({ highScores: highScores.value, progress: learningProgress.progress.value }),
+  () => ({
+    highScores: readStoredHighScores(),
+    progress: readStoredProgress(learningProgress.dateKey.value, true),
+  }),
+  (snapshot) => {
+    const level = trainer.game.value.level;
+    const previousRoute = routeOptions(level);
+    restoreHighScores(snapshot.highScores);
+    learningProgress.restoreLearningProgress(snapshot.progress);
+    const nextRoute = routeOptions(level);
+    if (
+      sessionStartPending.value &&
+      (previousRoute.routeIndex !== nextRoute.routeIndex ||
+        previousRoute.reviewQuestionIds.join(',') !== nextRoute.reviewQuestionIds.join(','))
+    ) {
+      initializedRouteDateKey.value = null;
+    }
+  }
+);
+const syncStatusLabel = computed(
+  () =>
+    ({
+      syncing: '学習記録を同期中',
+      saved: '学習記録を同期済み',
+      offline: '学習記録は同期待ち',
+      partial: '一部の学習記録を同期できません',
+    })[learningSync.status.value]
+);
+let retryTimer: ReturnType<typeof setInterval> | undefined;
 const vocabularyMetadata = ref<VocabularyMetadata | null>(null);
 const metadataStatus = ref<MetadataStatus>('loading');
 const sessionRecordBaseline = ref<Record<Level, LevelHighScore>>({
@@ -104,6 +146,17 @@ const ensureCurrentRoute = async () => {
   initializedRouteDateKey.value = nextDateKey;
 };
 
+const refreshLearningRecords = async () => {
+  if (!sitesBuild) return;
+  syncLearningProgressDate();
+  routeSyncPending.value = true;
+  try {
+    await learningSync.sync(true);
+  } finally {
+    routeSyncPending.value = false;
+  }
+};
+
 const currentQuestion = computed(() => trainer.game.value.currentQuestion);
 const currentQuestionTrad = computed(() => currentQuestion.value?.trad ?? null);
 const currentQuestionId = computed(() => currentQuestion.value?.questionId ?? null);
@@ -115,7 +168,9 @@ const selectedChoiceLabel = computed(
     null
 );
 const pageLoading = computed(
-  () => !fatalError.value && (trainer.isLoading.value || !currentQuestion.value)
+  () =>
+    !fatalError.value &&
+    (routeSyncPending.value || trainer.isLoading.value || !currentQuestion.value)
 );
 const pinyinReading = computed(() => formatPinyinReading(currentQuestion.value?.pronunciation));
 const katakanaReading = computed(() => formatKatakanaReading(currentQuestion.value?.pronunciation));
@@ -249,7 +304,9 @@ const learningNote = computed(() => {
   }
 
   if (!trainer.game.value.lastCorrect) {
-    return 'この単語を端末内の復習リストに追加しました。';
+    return sitesBuild
+      ? 'この単語を復習リストに追加しました。'
+      : 'この単語を端末内の復習リストに追加しました。';
   }
 
   return '';
@@ -338,6 +395,7 @@ const requestSessionExit = () => {
 };
 
 const selectLevel = async (level: Level) => {
+  if (routeSyncPending.value) return;
   fatalError.value = null;
   clearUiError();
   void feedbackAudio.playLevelSelectSound();
@@ -354,24 +412,43 @@ const selectLevel = async (level: Level) => {
 };
 
 const answer = (choiceId: string) => {
+  if (trainer.game.value.status !== 'ready') return;
   const questionId = currentQuestionId.value;
   const level = trainer.game.value.level;
 
   clearUiError();
   trainerAudio.clearPendingQuestionAudio();
   const result = trainer.submitAnswer(choiceId);
+  updateLevelRecord(level, trainer.game.value.score, trainer.game.value.bestStreak);
 
   if (questionId) {
     learningProgress.recordAnswer(questionId, level, result.correct);
   }
 
-  if (trainer.game.value.status === 'finished') {
-    learningProgress.recordRouteResult(level, {
+  const routeResult =
+    trainer.game.value.finishReason !== null
+      ? {
+          score: trainer.game.value.score,
+          correctAnswers: trainer.game.value.correctAnswers,
+          bestStreak: trainer.game.value.bestStreak,
+          completed: trainer.game.value.finishReason === 'route-complete',
+        }
+      : undefined;
+  if (routeResult) learningProgress.recordRouteResult(level, routeResult);
+  if (questionId) {
+    learningSync.record({
+      kind: 'answer',
+      questionId,
+      level,
+      correct: result.correct,
+      dateKey: learningProgress.dateKey.value,
       score: trainer.game.value.score,
-      correctAnswers: trainer.game.value.correctAnswers,
-      bestStreak: trainer.game.value.bestStreak,
-      completed: trainer.game.value.finishReason === 'route-complete',
+      streak: trainer.game.value.bestStreak,
+      result: routeResult,
     });
+  }
+
+  if (routeResult) {
     void nextTick(scrollPageToTop);
 
     void (async () => {
@@ -415,6 +492,7 @@ const startSession = async () => {
   clearUiError();
 
   try {
+    await refreshLearningRecords();
     await ensureCurrentRoute();
   } catch (error) {
     applyUiError(error, 'ゲームの開始に失敗しました。');
@@ -442,6 +520,7 @@ const moveToNextQuestion = async () => {
 };
 
 const resetSession = async () => {
+  if (routeSyncPending.value) return;
   fatalError.value = null;
   clearUiError();
   const previousSessionStartPending = sessionStartPending.value;
@@ -449,6 +528,7 @@ const resetSession = async () => {
   trainerAudio.clearPendingQuestionAudio();
 
   try {
+    await refreshLearningRecords();
     const level = trainer.game.value.level;
     const dateKey = syncLearningProgressDate();
     await trainer.resetSession(level, routeOptions(level));
@@ -462,12 +542,14 @@ const resetSession = async () => {
 };
 
 const restartSession = async () => {
+  if (routeSyncPending.value) return;
   fatalError.value = null;
   clearUiError();
 
   try {
     const level = trainer.game.value.level;
     const completed = trainer.game.value.finishReason === 'route-complete';
+    if (completed) await refreshLearningRecords();
     const dateKey = completed ? syncLearningProgressDate() : learningProgress.dateKey.value;
     await trainer.resetSession(level, {
       dateKey,
@@ -529,12 +611,24 @@ const handleGlobalKeydown = (event: KeyboardEvent) => {
   }
 };
 
+const handleOnline = () => {
+  void learningSync.sync(sessionStartPending.value);
+};
+
 const handleVisibilityChange = () => {
-  if (document.visibilityState !== 'visible' || !sessionStartPending.value) {
+  if (document.visibilityState !== 'visible') {
     return;
   }
 
-  void ensureCurrentRoute().catch((error) => {
+  if (!sessionStartPending.value) {
+    void learningSync.sync();
+    return;
+  }
+  if (routeSyncPending.value) return;
+  void (async () => {
+    await refreshLearningRecords();
+    await ensureCurrentRoute();
+  })().catch((error) => {
     applyUiError(error, '日付の更新に失敗しました。');
   });
 };
@@ -546,6 +640,14 @@ onMounted(async () => {
   feedbackAudio.setup();
   window.addEventListener('keydown', handleGlobalKeydown);
   document.addEventListener('visibilitychange', handleVisibilityChange);
+  if (sitesBuild) {
+    window.addEventListener('online', handleOnline);
+    retryTimer = setInterval(() => {
+      if (learningSync.status.value === 'offline')
+        void learningSync.sync(sessionStartPending.value);
+    }, 15_000);
+    await learningSync.initialize();
+  }
   window.speechSynthesis?.addEventListener?.('voiceschanged', trainerAudio.handleVoicesChanged);
 
   void loadVocabularyMetadata()
@@ -566,25 +668,19 @@ onMounted(async () => {
   }
 });
 
-watch(
-  [score, bestRunStreak, () => trainer.game.value.level] as const,
-  ([currentScore, currentBestStreak, currentLevel]) => {
-    updateLevelRecord(currentLevel, currentScore, currentBestStreak);
-  },
-  { flush: 'post' }
-);
-
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGlobalKeydown);
   document.removeEventListener('visibilitychange', handleVisibilityChange);
   window.speechSynthesis?.removeEventListener?.('voiceschanged', trainerAudio.handleVoicesChanged);
+  window.removeEventListener('online', handleOnline);
+  clearInterval(retryTimer);
   trainerAudio.dispose();
   feedbackAudio.cleanup();
 });
 
 useSeoMeta({
   title: 'LexiFormosa｜今日の10語',
-  description: '台湾で使われる繁体字の単語を、1日10問の日本語4択で学べるローカルゲーム。',
+  description: '台湾で使われる繁体字の単語を、1日10問の日本語4択で学べるゲーム。',
 });
 </script>
 
@@ -604,7 +700,8 @@ useSeoMeta({
           </div>
           <div class="hero-meta">
             <span>{{ vocabularyMetadata?.total?.toLocaleString() ?? '...' }}語収録</span>
-            <span>端末内で記録</span>
+            <span v-if="sitesBuild" role="status">{{ syncStatusLabel }}</span>
+            <span v-else>端末内で記録</span>
           </div>
         </div>
 
@@ -621,7 +718,7 @@ useSeoMeta({
               :class="{ 'record-card--active': item.active }"
               type="button"
               :aria-pressed="item.active"
-              :disabled="trainer.isLoading.value"
+              :disabled="trainer.isLoading.value || routeSyncPending"
               @click="selectLevel(item.level)"
             >
               <span class="record-level">{{ item.label }}</span>
@@ -650,7 +747,7 @@ useSeoMeta({
                 class="level-card"
                 :class="{ 'level-card--active': trainer.game.value.level === item.level }"
                 type="button"
-                :disabled="trainer.isLoading.value"
+                :disabled="trainer.isLoading.value || routeSyncPending"
                 @click="selectLevel(item.level)"
               >
                 <span class="level-badge">{{ item.label }}</span>
@@ -665,6 +762,7 @@ useSeoMeta({
           <SessionStartPanel
             :summary-items="sessionStartSummaryItems"
             :can-start-session="canStartSession"
+            :sites-build="sitesBuild"
             :load-error="uiError"
             :selected-level-label="selectedLevelCard?.label ?? LEVEL_COPY[trainer.game.value.level].label"
             :selected-level-count-label="selectedLevelWordCountLabel"
@@ -694,11 +792,12 @@ useSeoMeta({
       >
         <template v-if="hasFatalLoadError">
           <article class="fatal-state">
-            <p class="panel-kicker">初期設定</p>
-            <h1>辞書データがありません</h1>
+            <p class="panel-kicker">{{ sitesBuild ? '読み込みエラー' : '初期設定' }}</p>
+            <h1>{{ sitesBuild ? '辞書データを取得できませんでした' : '辞書データがありません' }}</h1>
             <p>{{ fatalError }}</p>
-            <code>npm run setup:data</code>
-            <button class="ghost-button" type="button" @click="resetSession()">トップへ戻る</button>
+            <code v-if="!sitesBuild">npm run setup:data</code>
+            <button v-if="sitesBuild" class="ghost-button" type="button" @click="reloadPage">再読み込み</button>
+            <button v-else class="ghost-button" type="button" @click="resetSession()">トップへ戻る</button>
           </article>
         </template>
 
@@ -821,6 +920,13 @@ useSeoMeta({
               </div>
             </div>
           </template>
+
+          <p v-if="sitesBuild && learningSync.status.value === 'offline'" class="learning-note" role="status">
+            学習記録は同期待ちです。通信が回復すると再試行します。
+          </p>
+          <p v-else-if="sitesBuild && learningSync.status.value === 'partial'" class="learning-note" role="status">
+            一部の学習記録を同期できません。読み込めた記録の同期を続けます。
+          </p>
 
           <div
             v-if="isGameOver && revealAnswer"

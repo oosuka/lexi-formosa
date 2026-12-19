@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 
 import packageJson from './package.json' with { type: 'json' };
 
+const sitesPublicDir = process.env.LEXI_FORMOSA_SITES_PUBLIC_DIR;
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-03-20',
   future: {
@@ -19,14 +21,17 @@ export default defineNuxtConfig({
     },
   },
   css: ['~/assets/css/main.css'],
+  ...(sitesPublicDir && {
+    dir: { public: sitesPublicDir },
+    nitro: { output: { publicDir: fileURLToPath(new URL('./dist/client', import.meta.url)) } },
+  }),
   app: {
     head: {
       title: 'LexiFormosa',
       meta: [
         {
           name: 'description',
-          content:
-            '臺灣で使われる繁體字の単語を、日本語4択でテンポ良く学べるローカル向けトレーニングゲーム。',
+          content: '台湾で使われる繁体字の単語を、日本語4択でテンポよく学べるゲーム。',
         },
       ],
       link: [
@@ -46,6 +51,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       appVersion: packageJson.version,
+      sitesBuild: Boolean(sitesPublicDir),
     },
   },
 });
