@@ -4,14 +4,14 @@
 
 ## プロジェクト方針
 
-- `lexi-formosa` は、台湾で使われる繁体字の単語を日本語4択で学ぶ Web ゲームです。Sites でのオンライン利用とローカル実行に対応します。
+- `lexi-formosa` は、台湾で使われる繁体字の単語を日本語4択で学ぶ Web ゲームです。通常の利用先は [Sites](https://lexi-formosa.builtguppy3.chatgpt.site) とし、ローカル実行は開発・検証用とします。
 - UI と出題データに簡体字を表示しないでください。
 - 出題対象は単語のみです。文章・例文は出しません。
 - Public リポジトリには生成済み辞書データを同梱しません。
-- 実行時は `public/wordlists/*.json` をレベル単位で遅延読み込みします。
+- 配信語彙は `public/wordlists/*.json` から `dist/client/wordlists/` に収め、Sites の実行時はレベル単位で遅延読み込みします。
 - `metadata.json` は補助表示用です。取得失敗だけでゲーム本体を止めないでください。
-- Sites 向けには `npm run build:sites` でローカル実行用と同じ語彙 JSON を含む `dist/` を生成します。公開先は `.openai/hosting.json` で管理し、閲覧はサイト所有者のみに制限します。
-- Sites 版の学習記録は Worker と Sites の D1 に保存し、認証済み ChatGPT アカウントIDで参照します。DB のスキーマは `drizzle/` のマイグレーションで管理します。
+- Sites 向けには `npm run build:sites` で `dist/client/`（配信アプリ・語彙）と `dist/server/`（Worker）を生成します。公開先は `.openai/hosting.json` で管理し、閲覧はサイト所有者のみに制限します。
+- 本番の学習記録は Worker を介して Sites の D1 に保存し、認証済み ChatGPT アカウントIDで参照します。DB のスキーマは `drizzle/` のマイグレーションで管理します。
 
 ## 実装メモ
 
@@ -26,11 +26,13 @@
 - Vitest の Nuxt 環境では `@nuxt/test-utils` 由来の `NUXT_B7021` を避けるため、`vitest.config.ts` でテスト時だけ `experimental.viteEnvironmentApi` を無効にします。アプリ本体の互換モードは変更しません。
 - 主要画面: `app/pages/index.vue`
 - ゲーム状態: `app/composables/useTraditionalTrainer.ts`
+- 学習記録同期: `app/composables/useLearningSync.ts`
+- 学習記録 API・検証: `sites/worker.mjs`、`sites/learning-validation.mjs`
 - UI 派生状態: `app/composables/useTrainerSessionUi.ts`
 - 出題ロジック: `app/utils/trainer.ts`
 - 語彙ロード: `app/utils/vocabulary.ts`
 - 語彙生成: `scripts/generate-vocabulary.mjs` と `scripts/lib/`
-- 共有型: `shared/types/vocabulary.ts`
+- 共有型: `shared/types/vocabulary.ts`、`shared/types/learning.ts`
 
 ## ゲーム仕様
 
@@ -48,7 +50,7 @@
 - HUD の `終了まで` は、連続不正解で終了するまでの残り回数を3本のメーターで示します。
 - 不正解後はコンボ案内を隠して正解と残り回数を優先し、正解後は次のボーナス条件を表示します。
 - 同じ日・同じレベルでは、完走するたびに未出題中心の次の10語へ進み、完走ルート数を保存します。日付をまたいだ後の新しいルート開始時は当日の記録とルート番号へ切り替え、進行中のルートはそのまま保持します。
-- Sites 版は回答・最高記録・日別結果を D1 に同期します。Sites での `localStorage` はオフライン表示用キャッシュ、未送信イベントおよび旧データの初回取り込みに使います。ローカル実行時の記録は `localStorage` に保存します。
+- 回答・最高記録・単語別学習履歴・日別結果は D1 に同期します。Sites での `localStorage` はオフライン表示用キャッシュ、未送信イベントおよび旧データの初回取り込みに使います。開発用プレビューの記録はブラウザ内に保存します。
 - 1ルートには復習候補を最大4語まで含めます。単語別の定着度は正解で1上げ、不正解で1下げ、3で定着扱いにします。間違えたことがあり定着度2未満の語を復習候補にします。
 - ことば切符はセッション終了時の正解数に応じて、6問以上で銅、8問以上で銀、10問正解で金とします。
 - 進行中の `中断` は確認を挟みます。中断までに記録済みの単語別学習履歴と最高記録は保持し、ルート完走数は加算しません。
@@ -74,6 +76,8 @@
 ## 開発ルール
 
 - 作業は機能ブランチで行い、`main` へのマージは Pull Request 経由にしてください。
+- バージョン変更時は `package.json` と `package-lock.json` のバージョンを同期してください。
+- Sites のリリースでは既存のプロジェクト ID、所有者限定アクセス、D1 バインディングを維持してください。適用済みの SQL マイグレーションはそのまま保持し、スキーマ変更は新しいマイグレーションとして追加します。
 - 既存の設計意図を崩さず、小さく安全に変更してください。
 - 無関係なリファクタ、命名変更、広範な整形を混ぜないでください。
 - GitHub の公開リポジトリ名と npm package 名は `lexi-formosa` を前提にしてください。
@@ -127,7 +131,8 @@
 - 本質テストを優先してください。出題ロジック、状態遷移、語彙検証、非同期失敗時の継続、主要なゲーム導線を守ります。
 - CSS クラス、細かな配置、重複した表示構造だけを固定するテストは避けてください。
 - UI の主要導線を変えた場合は Playwright で最小 E2E を確認してください。
-- Playwright は `/lexi-formosa/` 配下の本番ビルドを使います。ゲーム導線はテスト用語彙を読み込み、静的アセットのテストは HTML に含まれるアイコン指定と PNG の配信を確認します。
+- `npm run test:e2e:sites` は Sites の配信ビルドとテスト専用 SQLite を使って、記録の同期、再送、端末間引き継ぎ、未認証アクセスの拒否を検証します。配信用語彙をあらかじめ準備してください。
+- `npm run test:e2e` は `/lexi-formosa/` 配下の開発用 Node.js ビルドを使い、テスト用語彙によるゲーム導線と静的アイコンの配信を検証します。
 - フラットデザイン方針を変える場合は `tests/unit/design-system.test.ts` も更新し、意図した制約変更であることを説明してください。
 - `npm run typecheck` は Golar / `@golar/vue` で実行してください。`golar.config.ts` と型チェッカーの依存関係を維持してください。
 
@@ -141,6 +146,15 @@ npm run typecheck
 npm run build
 ```
 
+Sites 向けの変更を配信する前に、配信用語彙の準備を済ませて次も実行してください。
+
+```bash
+npm run check:data
+npm run test:e2e:sites
+```
+
+`npm run test:e2e:sites` は `npm run build:sites` を含みます。
+
 語彙や生成スクリプトを変更した場合:
 
 ```bash
@@ -152,6 +166,7 @@ npm run lint
 npm run test:unit
 npm run typecheck
 npm run build
+npm run test:e2e:sites
 ```
 
 UI の主要導線や E2E を変更した場合:
@@ -163,6 +178,7 @@ npm run test:unit
 npm run test:e2e
 npm run typecheck
 npm run build
+npm run test:e2e:sites
 ```
 
 ## ドキュメント同期

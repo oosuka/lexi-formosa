@@ -1,8 +1,8 @@
-# Dictionary Sources
+# 配信語彙のデータソース
 
-最終確認日 2026-12-16
+最終確認日 2026-12-19
 
-大量語彙は第三者データをローカルで加工して生成します。生成済みの `data/vocabulary*.json`、`public/wordlists/*.json`、レビュー補助 JSON、外部ソーススナップショットは Git 管理対象にしません。権利上の注意は [NOTICE.md](../NOTICE.md) を確認してください。
+Sites で提供する語彙は第三者データと手入力データを配信前に加工・生成します。ゲームを開く利用者は辞書の取得や生成を行う必要はありません。生成済みの `data/vocabulary*.json`、`public/wordlists/*.json`、レビュー補助 JSON、外部ソーススナップショットは Git 管理対象にしません。権利上の注意は [NOTICE.md](../NOTICE.md) を確認してください。
 
 ## 入力ソース
 
@@ -13,7 +13,7 @@
 - upstream: [PSeitz/tocfl](https://github.com/PSeitz/tocfl)
 - 用途: 台湾華語寄りの自動生成候補とレベル情報
 - 指定方法: `TOCFL_SOURCE_PATH` または `TOCFL_SOURCE_URL`
-- 既定ソースは当時の TOCFL サイトが案内した 2022 年の語彙表に基づきます。現在の TOCFL 公式参考詞表は TBCL の2026年改訂版を案内しています。[TOCFL 公式の参考詞表ページ](https://tocfl.edu.tw/tocfl/index.php/teach/download)
+- 既定ソースは当時の TOCFL サイトが案内した 2022 年の語彙表に基づきます。現在の TOCFL 公式参考詞表は TBCL の2026年改訂版を案内しており、従来の華語八千詞表は2026年11月に更新を終了しています。[TOCFL 公式の参考詞表ページ](https://tocfl.edu.tw/tocfl/index.php/teach/download)
 - 既定ソースのライセンス確認については [NOTICE.md](../NOTICE.md) を参照してください。
 
 ### MJdic / CC-CEDICT
@@ -44,15 +44,11 @@
   - ごく少数の基礎語や false friend の日本語ラベルを固定する静的補正層
   - 原則は manual vocabulary を使い、ここへ個別語を増やし続けない
 
-## 取得と再生成
+## 配信語彙の準備と再生成
 
-### Sites 向け
+### 開発・リリース環境での生成
 
-`npm run build:sites` は、ローカル実行用の `public/wordlists/vocabulary-level-{1,2,3}.json` と補助データの `metadata.json` があればそれを `dist/client/wordlists/` に収めます。レベル別データを検証し、各レベルに1ルートを完走できる10語以上があることを確認します。Sites では閲覧を所有者のみに制限します。
-
-### ローカル向け
-
-初回セットアップでは、TOCFL と MJdic を既定 URL から取得し、`data/source-snapshots/` へ保存してから生成と検証を行います。TBCL は指定した場合だけ新たに取得またはコピーし、既存の既定スナップショットがあれば生成時に併用します。
+配信用辞書の初回準備では、TOCFL と MJdic を既定 URL から取得し、`data/source-snapshots/` へ保存してから生成と検証を行います。TBCL は指定した場合だけ新たに取得またはコピーし、既存の既定スナップショットがあれば生成時に併用します。
 
 ```bash
 npm run setup:data
@@ -73,14 +69,26 @@ TOCFL と TBCL の入力は JSON 配列または JSONL です。TOCFL の行に�
 
 `npm run generate:data` はネットワークから取得しません。既定では `data/source-snapshots/` の TOCFL と MJdic を必須入力として読み、TBCL のスナップショットが存在すれば併用します。別ファイルを読む場合は `TOCFL_SOURCE_PATH`、`MJDIC_SOURCE_PATH`、`TBCL_SOURCE_PATH` を指定してください。
 
+### Sites の配信ビルド
+
+```bash
+npm run check:data
+npm run build:sites
+```
+
+`npm run build:sites` は準備済みの配信用 JSON を読み、`public/wordlists/vocabulary-level-{1,2,3}.json` と補助データの `metadata.json` があればそれを `dist/client/wordlists/` に収めます。レベル別データを検証し、各レベルに1ルートを完走できる10語以上があることを確認します。
+
+Sites ではサイト所有者のみに閲覧を制限し、必要なレベルの語彙を遅延読み込みします。語彙の取得・再生成は開発・リリース環境の作業です。
+
 ## 生成物
 
 - `data/vocabulary-candidates.json`: publishable 判定と却下理由を含む候補一覧
 - `data/vocabulary.json`: 公開対象をまとめた全レベル一覧
 - `data/vocabulary-level-{1,2,3}.json`: レベル別一覧
 - `data/vocabulary-metadata.json`: レベル別件数
-- `public/wordlists/vocabulary-level-{1,2,3}.json`: 実行時に遅延読み込みするレベル別一覧
+- `public/wordlists/vocabulary-level-{1,2,3}.json`: Sites ビルドに収めるレベル別一覧
 - `public/wordlists/metadata.json`: 件数表示用の補助データ
+- `dist/client/wordlists/`: Sites に配信する語彙 JSON
 - `data/review-batches/vocabulary-audit.json`: `npm run audit:data` が作るレビュー補助一覧
 
 これらは生成物として直接手編集しません。入力または生成ロジックを修正し、再生成してください。
@@ -110,6 +118,7 @@ npm run lint
 npm run test:unit
 npm run typecheck
 npm run build
+npm run test:e2e:sites
 ```
 
 `npm run audit:data` は生成を止める検証ではなく、怪しい日本語ラベルをレビューするための補助です。生成済み語彙と同じく、監査結果も Git 管理対象にしません。

@@ -3,7 +3,10 @@ import { DatabaseSync } from 'node:sqlite';
 
 export const createSitesDatabase = () => {
   const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec(readFileSync('drizzle/0000_learning.sql', 'utf8'));
+  const journal = JSON.parse(readFileSync('drizzle/meta/_journal.json', 'utf8'));
+  for (const entry of journal.entries) {
+    sqlite.exec(readFileSync(`drizzle/${entry.tag}.sql`, 'utf8'));
+  }
 
   return {
     prepare(sql) {

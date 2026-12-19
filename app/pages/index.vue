@@ -304,9 +304,7 @@ const learningNote = computed(() => {
   }
 
   if (!trainer.game.value.lastCorrect) {
-    return sitesBuild
-      ? 'この単語を復習リストに追加しました。'
-      : 'この単語を端末内の復習リストに追加しました。';
+    return 'この単語を復習リストに追加しました。';
   }
 
   return '';
@@ -701,7 +699,7 @@ useSeoMeta({
           <div class="hero-meta">
             <span>{{ vocabularyMetadata?.total?.toLocaleString() ?? '...' }}語収録</span>
             <span v-if="sitesBuild" role="status">{{ syncStatusLabel }}</span>
-            <span v-else>端末内で記録</span>
+            <span v-else>開発用プレビュー</span>
           </div>
         </div>
 

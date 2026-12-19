@@ -76,7 +76,7 @@ const currentLevelStats = computed(() => [
       >
         {{ startButtonLabel }}
       </button>
-      <p>{{ props.sitesBuild ? '同じChatGPTアカウントで学習記録を引き継げます' : 'データはこの端末だけに保存されます' }}</p>
+      <p>{{ props.sitesBuild ? '同じChatGPTアカウントで学習記録を引き継げます' : '開発環境の学習記録はこのブラウザに保存されます' }}</p>
     </div>
 
     <ul class="session-start-list" aria-label="ゲームルール">
